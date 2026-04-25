@@ -1,0 +1,61 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // --- User Validation ---
+    function isValidUser(data) {
+      return data.keys().hasAll(['email', 'plan', 'credits']) &&
+             data.email is string &&
+             data.plan in ['free', 'pro'] &&
+             data.credits is number &&
+             data.credits >= 0;
+    }
+
+    // --- Collection: Users ---
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && (
+        // Allow updating profile info but restrict credits/plan to server-side only in a real app
+        // For this demo, we'll allow certain updates but ideally these are handled by a backend
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'photoURL'])
+      ) || (
+        // Allow updating credits if the write is coming from a trusted context (e.g. backend)
+        // In this environment, we simulate credit usage on client for simplicity but with rules
+        isOwner(userId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['credits']) &&
+        request.resource.data.credits < resource.data.credits // Only allow deduction
+      );
+    }
+
+    // --- Collection: History ---
+    match /users/{userId}/history/{requestId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(requestId);
+    }
+
+    // --- Collection: Transactions ---
+    match /users/{userId}/transactions/{transactionId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(transactionId);
+    }
+  }
+}

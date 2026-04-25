@@ -1,0 +1,61 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User account information and usage statistics",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "plan": { "type": "string", "enum": ["free", "pro"] },
+        "credits": { "type": "number" },
+        "stripeCustomerId": { "type": "string" },
+        "stripeSubscriptionId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "plan", "credits"]
+    },
+    "AIRequest": {
+      "title": "AI Request History",
+      "description": "A record of an AI generation request",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "toolId": { "type": "string" },
+        "prompt": { "type": "string" },
+        "output": { "type": "string" },
+        "creditCost": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "toolId", "prompt", "output", "creditCost", "createdAt"]
+    },
+    "Transaction": {
+      "title": "Credit Transaction",
+      "description": "A record of credit add/deduct transactions",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "amount": { "type": "number", "description": "Number of credits added or removed" },
+        "type": { "type": "string", "enum": ["purchase", "usage", "bonus"] },
+        "description": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "amount", "type", "createdAt"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "User",
+      "description": "Main user documents"
+    },
+    "users/{userId}/history/{requestId}": {
+      "schema": "AIRequest",
+      "description": "User's AI generation history"
+    },
+    "users/{userId}/transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "User's credit transactions"
+    }
+  }
+}
